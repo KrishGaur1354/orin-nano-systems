@@ -1,0 +1,6 @@
+tests/keys/
+fwm_check
+fuzz_fwm
+fuzz/trust_anchor.h
+corpus/
+crash-*

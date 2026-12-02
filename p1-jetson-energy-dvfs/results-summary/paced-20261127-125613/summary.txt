@@ -1,0 +1,7 @@
+rail VDD_IN   (mean +- stdev over repeats; energy over the 'steady' window only)
+governor     reps   win_s        power_mW        mJ/frame   above_idle_mJ/f  lat_mean_ms  lat_p99_ms  misses
+inferboost      5    60.0      5447+-6       181.56+-0.21       15.93+-0.46         5.85        6.00       0
+inferboost_floor    5    60.0      5278+-5       175.93+-0.18       10.65+-0.50         7.87        8.10       0
+performance     5    60.0      5675+-10      189.17+-0.32       13.18+-0.37         5.84        6.01       0
+schedutil       5    60.0      5488+-9       182.92+-0.29       12.05+-0.26         7.13        8.04       0
+note: 39 late jpower samples across all runs

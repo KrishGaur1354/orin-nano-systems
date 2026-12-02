@@ -1,0 +1,5 @@
+rail VDD_IN
+governor     reps   time_s  energy_J  above_idle_J      qps   mJ/inf
+inferboost      3     1.07      9.69          4.37    783.3     5.21
+performance     3     1.07      9.80          4.15    781.8     4.96
+schedutil       3     1.08      9.65          4.18    781.8     4.95

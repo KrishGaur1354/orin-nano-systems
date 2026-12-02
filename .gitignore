@@ -1,0 +1,35 @@
+# build artifacts
+*.o
+*.ko
+*.mod
+*.mod.c
+*.mod.o
+.*.cmd
+modules.order
+Module.symvers
+.tmp_versions/
+p1-jetson-energy-dvfs/sampler/jpower
+p2-verified-boot/fwm_check
+p2-verified-boot/fuzz_fwm
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# models and engines (large, regenerable; see the READMEs)
+*.onnx
+*.engine
+*.plan
+*.trt
+
+# raw measurement data (large). Curated summaries live in p1-jetson-energy-dvfs/results-summary/
+p1-jetson-energy-dvfs/bench/results/
+p1-jetson-energy-dvfs/idle.csv
+*.csv
+
+# local scratch and drafts
+out/
+*.log
+*.stderr

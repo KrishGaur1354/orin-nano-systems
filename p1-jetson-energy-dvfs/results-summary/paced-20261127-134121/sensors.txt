@@ -1,0 +1,8 @@
+rails (3):
+  VDD_IN               4960 mV  1216 mA
+  VDD_CPU_GPU_CV       4952 mV  256 mA
+  VDD_SOC              4952 mV  312 mA
+clocks (3):
+  cpu_policy0_khz              1728000
+  cpu_policy4_khz              729600
+  gpu_17000000.gpu_hz          306000000
