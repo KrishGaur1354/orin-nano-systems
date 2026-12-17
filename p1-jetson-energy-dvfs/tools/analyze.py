@@ -11,6 +11,7 @@ Standard library only, so it runs on a stock Jetson image.
 """
 import argparse
 import csv
+import math
 import statistics as st
 import sys
 from collections import defaultdict
@@ -21,12 +22,19 @@ def load_samples(path, rail):
     with open(path) as f:
         r = csv.DictReader(f)
         col = f"{rail}_mW"
+        if not r.fieldnames or "t_mono_s" not in r.fieldnames:
+            raise ValueError("missing t_mono_s")
         if col not in r.fieldnames:
             rails = [c[:-3] for c in r.fieldnames if c.endswith("_mW")]
-            sys.exit(f"rail {rail!r} not in CSV; have {rails}")
+            raise ValueError(f"rail {rail!r} not in CSV, have {rails}")
         for row in r:
-            t.append(float(row["t_mono_s"]))
-            p.append(float(row[col]))
+            ts, mw = float(row["t_mono_s"] or "nan"), float(row[col] or "nan")
+            if not math.isfinite(ts) or not math.isfinite(mw) or mw < 0 or (t and ts <= t[-1]):
+                raise ValueError(f"invalid power or timestamp at row {r.line_num}")
+            t.append(ts)
+            p.append(mw)
+    if len(t) < 2:
+        raise ValueError("need at least two power samples")
     return t, p
 
 
@@ -35,13 +43,21 @@ def load_windows(path):
     with open(path) as f:
         for line in f:
             parts = line.split(maxsplit=2)
-            if len(parts) < 3:
+            if not parts or line.lstrip().startswith("#"):
                 continue
+            if len(parts) < 3:
+                raise ValueError("malformed marker")
             ts, kind, label = float(parts[0]), parts[1], parts[2].strip()
-            if kind == "begin":
+            if not math.isfinite(ts) or not label:
+                raise ValueError("invalid marker")
+            if kind == "begin" and label not in open_w:
                 open_w[label] = ts
-            elif kind == "end" and label in open_w:
+            elif kind == "end" and label in open_w and ts > open_w[label]:
                 out.append((label, open_w.pop(label), ts))
+            else:
+                raise ValueError(f"unpaired or reversed marker: {label}")
+    if open_w or not out:
+        raise ValueError("incomplete or empty markers")
     return out
 
 
@@ -63,6 +79,8 @@ def interp(t, p, x):
 
 
 def energy_j(t, p, a, b):
+    if not t[0] <= a < b <= t[-1]:
+        raise ValueError("marker window outside sampled interval or reversed")
     pts = [(a, interp(t, p, a))] + [(ti, pi) for ti, pi in zip(t, p) if a < ti < b] + [(b, interp(t, p, b))]
     return sum((pts[i + 1][0] - pts[i][0]) * (pts[i + 1][1] + pts[i][1]) / 2 for i in range(len(pts) - 1)) / 1000.0
 
@@ -78,8 +96,6 @@ def main():
     t, p = load_samples(a.csv, a.rail)
     groups = defaultdict(list)
     for label, b, e in load_windows(a.markers):
-        if e <= t[0] or b >= t[-1]:
-            continue
         groups[label].append((e - b, energy_j(t, p, b, e)))
 
     print(f"rail {a.rail}")
@@ -99,4 +115,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as exc:
+        sys.exit(str(exc))

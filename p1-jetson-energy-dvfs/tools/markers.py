@@ -25,7 +25,7 @@ class Markers:
         self._f = open(path, "a", buffering=1) if path else None
         self._boost = None
         if boost:
-            # Needs write access: run as root or `sudo chmod 666` the parameter.
+            # Requires write access to the module parameter.
             self._boost = open(BOOST_PARAM, "w", buffering=1)
 
     def _mark(self, kind, label):
@@ -40,11 +40,13 @@ class Markers:
     @contextmanager
     def window(self, label="infer"):
         self._set_boost(True)
-        self._mark("begin", label)
         try:
-            yield
+            self._mark("begin", label)
+            try:
+                yield
+            finally:
+                self._mark("end", label)
         finally:
-            self._mark("end", label)
             self._set_boost(False)
 
     def close(self):

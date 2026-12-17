@@ -60,14 +60,16 @@ def main():
         mk = out / f"{tag}.markers.txt"
         csvp = out / f"{tag}.csv"
         if not (run.exists() and mk.exists() and csvp.exists()):
-            continue
+            sys.exit(f"{tag}: incomplete run (need summary, markers and samples)")
         gov = tag.rsplit("-", 1)[0]
         j = json.loads(js.read_text())
+        if j.get("exit_status") != 0 or j["rails"][rail].get("energy_j") is None:
+            sys.exit(f"{tag}: failed workload or invalid rail")
         r = json.loads(run.read_text())
         t, p = load_samples(csvp, rail)
         win = [w for w in load_windows(mk) if w[0] == "steady"]
-        if not win:
-            continue
+        if len(win) != 1:
+            sys.exit(f"{tag}: expected exactly one steady interval")
         _, b, e = win[0]
         en = energy_j(t, p, b, e)
         dur = e - b

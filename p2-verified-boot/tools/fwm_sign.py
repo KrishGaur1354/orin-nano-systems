@@ -42,6 +42,12 @@ def tlv(t, v):
 def sign(a):
     key = serialization.load_pem_private_key(Path(a.key).read_bytes(), None)
     payload = Path(a.image).read_bytes()
+    if not payload:
+        sys.exit("refusing to sign an empty application")
+    if not isinstance(key, ec.EllipticCurvePrivateKey) or not isinstance(key.curve, ec.SECP256R1):
+        sys.exit("expected a P-256 signing key")
+    if not 0 <= a.counter <= 0xffffffff:
+        sys.exit("counter must fit uint32")
     major, minor, rev = (int(x) for x in a.version.split("."))
     sig_len_max = 72
     # tlv_size is in the signed header but depends on the DER signature length

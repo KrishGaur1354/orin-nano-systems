@@ -26,6 +26,8 @@ def main():
         r = d["rails"].get(rail)
         if r is None:
             sys.exit(f"rail {rail} not found; have {list(d['rails'])}")
+        if d.get("exit_status") != 0 or r.get("energy_j") is None:
+            sys.exit(f"{js.name}: failed workload or invalid rail")
         log = js.with_suffix("").as_posix() + ".trtexec.log"
         qps = None
         try:

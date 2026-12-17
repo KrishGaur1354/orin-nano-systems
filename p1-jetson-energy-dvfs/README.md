@@ -20,6 +20,20 @@ repeats; read [`docs/RESULTS.md`](docs/RESULTS.md) for what they do and do not s
 | `results-summary/` | Text summaries of every run, with a table saying which are valid |
 | `test/make_fake_sysfs.sh` | Fake Orin Nano sysfs tree for testing the sampler off-board |
 
+## Terminal scope
+
+From this directory run `python3 tools/scope.py` for replay, or
+`make -C sampler && python3 tools/scope.py --live` on the Jetson. Supply
+`--csv run.csv --interval 10` to replay another 10 ms capture. The default
+is 50 ms. Add `--once` for the whole CSV or 21 live readings.
+
+The graph scales to the visible samples. Energy uses trapezoids over measured
+timestamps. Gaps longer than 1.5 nominal periods are counted and highlighted,
+with linear interpolation across the gap. A bad rail read leaves its mW field
+empty, sets summary energy and average power to null and returns a failure.
+An idle-baseline failure invalidates that rail too. The analysis tools reject
+invalid samples and marker windows that extend outside the recording.
+
 ## What the data says so far (preliminary)
 
 Paced ResNet-50 INT8+FP16 TensorRT engine at 30 to 120 fps, 60 s windows, 3 repeats, shuffled

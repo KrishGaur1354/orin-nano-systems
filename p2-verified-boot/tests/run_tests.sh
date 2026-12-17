@@ -1,6 +1,6 @@
 #!/bin/sh
 # End-to-end checks: valid images pass, every kind of tampering is rejected.
-set -u
+set -eu
 cd "$(dirname "$0")/.."
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 python3 tools/fwm_sign.py keygen "$W/good" >/dev/null
@@ -21,7 +21,8 @@ flip "$W/v5.fwm" $((32 + 4096 + 2)) "$W/tlvlen.fwm" # first TLV's length field
 
 pass=0; fail=0
 check() { # expect, min_counter, file, label
-  out=$(./fwm_check "$W/good.pub.bin" "$2" "$W/$3"); rc=$?
+  rc=0
+  out=$(./fwm_check "$W/good.pub.bin" "$2" "$W/$3") || rc=$?
   if { [ "$1" = ok ] && [ $rc -eq 0 ]; } || { [ "$1" = reject ] && [ $rc -eq 1 ]; }; then
     pass=$((pass+1)); echo "pass  $4: $out"
   else
@@ -37,5 +38,12 @@ check reject 0 counter_flip.fwm  "header tampered"
 check reject 0 sig_flip.fwm      "signature tampered"
 check reject 0 truncated.fwm     "truncated"
 check reject 0 tlvlen.fwm        "TLV length corrupted"
+for floor in '' -1 4294967296 3junk ' 5' 0x100000000; do
+  rc=0
+  ./fwm_check "$W/good.pub.bin" "$floor" "$W/v5.fwm" 2>/dev/null || rc=$?
+  [ "$rc" = 2 ] || { echo "invalid counter accepted: $floor"; exit 1; }
+done
+echo "pass  6 malformed counter arguments"
+check reject 0xffffffff v5.fwm "maximum counter is valid and enforced"
 echo "$pass passed, $fail failed"
 [ $fail -eq 0 ]

@@ -1,0 +1,16 @@
+name: Embedded checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install cryptography
+      - run: make check
+      - run: make r5
+      - name: Check C paths under sanitizers
+        run: |
+          make clean
+          make check CC=clang CFLAGS="-std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all"

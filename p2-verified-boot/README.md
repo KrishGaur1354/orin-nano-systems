@@ -15,7 +15,9 @@ rollback, untrusted key, tampered payload, header, signature, truncation,
 corrupted TLV length), and the libFuzzer + ASan + UBSan harness ran 38 million
 inputs in 2 minutes with no crash.
 
-This one doesn't run on the Jetson; it needs a microcontroller board for layer 2.
+The expanded suite ran on Jetson Linux aarch64 on 17 December 2026. All
+10 image checks and 6 malformed floor arguments passed. The MCUboot stage
+still requires a separate microcontroller target.
 
 ## Run it (any Linux machine, the Nano included)
 
@@ -28,7 +30,7 @@ python3 tools/fwm_sign.py sign tests/keys/test.pem /tmp/a.bin corpus/seed.fwm --
 ./fuzz_fwm -max_total_time=600 corpus/
 ```
 
-## Board for layer 2 (your call)
+## Board for layer 2
 
 Your RP2040 board has no hardware secure boot, so MCUboot there is a software
 chain of trust only. A Raspberry Pi Pico 2 (RP2350) verifies signed images in
@@ -41,9 +43,22 @@ Build (once the board is chosen):
 west build -b <board> --sysbuild path/to/app -- -DSB_CONF_FILE=$(pwd)/zephyr/sysbuild.conf
 ```
 
-## Write-up to add
+## Trust boundary
 
-- Threat model: who can write flash, what an attacker can change, what each
-  check stops (this README's test list is the start of it).
-- Why the rollback check runs only after the signature check.
-- Fuzzing setup and results.
+Assume an update source can replace all bytes in the image. The verifier,
+the provisioned public key and the monotonic counter floor must remain
+trusted. The CLI reads the latter two from its caller for testing. It has
+no tamper-resistant storage and never persists a new floor.
+
+The fixed header and nonempty payload are hashed together. The TLV area
+supplies the digest, key identifier and signature. The implementation rejects
+duplicate or unknown records, reserved flags and inconsistent lengths.
+Only after signature verification is the authenticated counter compared
+with the floor. Equality permits reinstalling the same security generation.
+Failures clear the output structure. The CLI exits 0 for verification, 1
+for rejection and 2 for invalid arguments or file errors.
+
+A bootloader still needs to validate destination addresses against its
+memory map, protect the image between verification and execution, and
+commit a new counter safely after a successful update. This prototype
+does not implement boot selection, key rotation or power-loss recovery.

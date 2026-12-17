@@ -41,7 +41,8 @@ enum fwm_err fwm_verify(const uint8_t *buf, size_t len, const struct fwm_trust *
 	size_t sig_len = 0;
 	uint8_t digest[32], key_digest[32];
 
-	if (!buf || !trust || !trust->pubkey || trust->pubkey_len != 65)
+	if (out) *out = (struct fwm_info){0};
+	if (!buf || !trust || !trust->pubkey || trust->pubkey_len != 65 || trust->pubkey[0] != 4)
 		return FWM_E_CRYPTO;
 	if (len < FWM_HDR_SIZE)
 		return FWM_E_TRUNCATED;
@@ -50,9 +51,9 @@ enum fwm_err fwm_verify(const uint8_t *buf, size_t len, const struct fwm_trust *
 		return FWM_E_MAGIC;
 	if (h.hdr_size != FWM_HDR_SIZE)
 		return FWM_E_HDR_SIZE;
-	if (h.reserved != 0)
+	if (h.reserved != 0 || h.flags != 0)
 		return FWM_E_RESERVED;
-	if (h.tlv_size == 0 || h.tlv_size > FWM_MAX_TLV_AREA)
+	if (!h.img_size || h.tlv_size == 0 || h.tlv_size > FWM_MAX_TLV_AREA)
 		return FWM_E_SIZES;
 	/* 64-bit sum: no wraparound from attacker-chosen sizes. */
 	if ((uint64_t)h.hdr_size + h.img_size + h.tlv_size != (uint64_t)len)

@@ -1,8 +1,32 @@
-# Zephyr RTOS on the Jetson Orin Nano SPE, with an on-SPE wake word
+# Streaming audio for the Jetson Orin Nano SPE
 
 The Orin's Sensor Processing Engine (SPE) is an always-on Arm Cortex-R5 next to
-the main CPUs. NVIDIA ships FreeRTOS-based firmware for it. This project ports
-Zephyr to it and runs a tiny wake-word model there that wakes the main CPU.
+the main CPUs. NVIDIA ships FreeRTOS-based firmware for it. The long-term goal
+is a Zephyr port with on-SPE wake-word inference. The C buffer runs today
+as a host test, with a freestanding object build for Cortex-R5.
+
+## From audio blocks to model windows
+
+[`kws/stream.c`](kws/stream.c) accepts irregular blocks of 16 kHz mono PCM16.
+It retains 320 samples of overlap between 640-sample frames. A callback
+writes 40 INT8 features per frame into a 49-row circular buffer. The first
+window is ready at sample 16,000, followed by one window every 320 samples.
+Copy the ring directly to a contiguous model input from the ready callback.
+
+The stream occupies 3,252 bytes on the tested aarch64 host, excluding the
+caller-owned tensor, callback scratch and stack. The test checks every sample
+and feature position across 64,000 samples, 199 frames and 151 windows.
+It uses deterministic feature tags. The log-mel implementation, microphone
+driver, inference runtime and wake signal are still needed on target.
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror kws/stream.c kws/test_stream.c -o test_stream
+./test_stream
+make -C .. r5
+```
+
+The cross-build produced a 464-byte text section with Clang 23.1.7 at
+`-Os`. This measures one relocatable object, excluding startup and libraries.
 
 | Folder | What it is | Status |
 |---|---|---|
@@ -17,10 +41,10 @@ Zephyr to it and runs a tiny wake-word model there that wakes the main CPU.
 ```
 ./tools/board_check.sh > board_check.txt 2>&1
 ```
-Send me `board_check.txt`. The L4T release in it decides which SPE guide,
+The L4T release in `board_check.txt` decides which SPE guide,
 BSP and toolchain version to use.
 
-Then, if there's time, build NVIDIA's SPE firmware on the Nano itself (no flashing):
+Build NVIDIA's SPE firmware on the Nano itself without flashing:
 
 1. From the Jetson Linux release page for your exact L4T version, download the
    SPE FreeRTOS sources (listed in the Sources section) and extract them.
@@ -29,7 +53,7 @@ Then, if there's time, build NVIDIA's SPE firmware on the Nano itself (no flashi
    (R36.4 names 13.2.rel1), and extract it.
 3. Build:
 ```
-SPE_FREERTOS_BSP=~/spe/<extracted folder> TOOLCHAIN=~/toolchains/<toolchain folder> ./phaseA/build_spe_fw.sh
+SPE_FREERTOS_BSP=~/spe/bsp TOOLCHAIN=~/toolchains/arm bash phaseA/build_spe_fw.sh
 ```
 A built `spe.bin` with a checksum means Phase A's build half works. Flashing
 waits until you have the PC side ready; read `phaseA/FLASHING.md` first.
@@ -42,10 +66,10 @@ python3 kws/train_kws.py --synthetic                    # 1-minute check
 python3 kws/train_kws.py --data <speech_commands_v0.02> --wake marvin
 ```
 Speech Commands v0.02 is Google's public dataset (about 2.3 GB). The report
-gives float vs INT8 accuracy and the model size; those two numbers go in the README.
+gives float vs INT8 accuracy and the model size. Synthetic results only test the pipeline.
 
 ## Order of work
 
 1. Phase A: build, then flash and run NVIDIA's own demo, so the boot flow is understood.
-2. Phase B: minimal Zephyr port (boot, timer, UART, GPIO). This alone is the resume line.
+2. Phase B: minimal Zephyr port (boot, timer, UART, GPIO).
 3. Phase C (stretch): mailbox to Linux and the wake-word model on the SPE.

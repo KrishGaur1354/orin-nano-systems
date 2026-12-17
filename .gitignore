@@ -28,6 +28,10 @@ venv/
 p1-jetson-energy-dvfs/bench/results/
 p1-jetson-energy-dvfs/idle.csv
 *.csv
+!p1-jetson-energy-dvfs/test/wafer.csv
+*.exe
+/test_stream
+*.pem
 
 # local scratch and drafts
 out/

@@ -17,6 +17,8 @@
  */
 #define _GNU_SOURCE
 #include <dirent.h>
+#include <ctype.h>
+#include <math.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
@@ -40,6 +42,7 @@ struct rail {
 	double idle_mw;
 	double last_mw;
 	int have_last;
+	long invalid;
 };
 
 struct clk {
@@ -89,10 +92,16 @@ static long read_fd_long(int fd)
 {
 	char buf[64];
 	ssize_t r = pread(fd, buf, sizeof(buf) - 1, 0);
-	if (r <= 0)
+	if (r <= 0 || (size_t)r == sizeof(buf) - 1)
 		return -1;
 	buf[r] = 0;
-	return strtol(buf, NULL, 10);
+	char *end;
+	errno = 0;
+	long value = strtol(buf, &end, 10);
+	if (errno || end == buf)
+		return -1;
+	while (isspace((unsigned char)*end)) end++;
+	return *end ? -1 : value;
 }
 
 static void discover_rails(void)
@@ -121,9 +130,9 @@ static void discover_rails(void)
 			if (strstr(label, "NC"))  /* unconnected channel */
 				continue;
 			snprintf(path, sizeof(path), "%s/%s/in%d_input", dir, e->d_name, ch);
-			r->fd_mv = open(path, O_RDONLY);
+			r->fd_mv = open(path, O_RDONLY | O_CLOEXEC);
 			snprintf(path, sizeof(path), "%s/%s/curr%d_input", dir, e->d_name, ch);
-			r->fd_ma = open(path, O_RDONLY);
+			r->fd_ma = open(path, O_RDONLY | O_CLOEXEC);
 			if (r->fd_mv < 0 || r->fd_ma < 0) {
 				if (r->fd_mv >= 0) close(r->fd_mv);
 				if (r->fd_ma >= 0) close(r->fd_ma);
@@ -140,7 +149,7 @@ static void add_clk(const char *name, const char *path)
 {
 	if (nclks >= MAX_CLKS)
 		return;
-	int fd = open(path, O_RDONLY);
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (fd < 0)
 		return;
 	snprintf(clks[nclks].name, sizeof(clks[nclks].name), "%s", name);
@@ -239,7 +248,15 @@ static void sample(FILE *csv, double t, double dt, int integrate)
 	for (int i = 0; i < nrails; i++) {
 		struct rail *r = &rails[i];
 		long mv = read_fd_long(r->fd_mv), ma = read_fd_long(r->fd_ma);
-		double mw = (mv >= 0 && ma >= 0) ? (double)mv * (double)ma / 1000.0 : 0.0;
+		/* These rails are unidirectional. A bad read breaks the trapezoid.
+		 * Never replace it with a fabricated zero or integrate across a gap. */
+		if (mv < 0 || ma < 0) {
+			r->invalid++;
+			r->have_last = 0;
+			if (csv) fprintf(csv, ",%ld,%ld,", mv, ma);
+			continue;
+		}
+		double mw = (double)mv * (double)ma / 1000.0;
 		if (integrate && r->have_last)
 			r->energy_j += (r->last_mw + mw) / 2.0 * dt / 1000.0;
 		r->last_mw = mw;
@@ -273,7 +290,7 @@ static void measure_idle(double secs, double interval_s)
 		sleep_until(t_next);
 		sample(NULL, t_next, 0, 0);
 		for (int i = 0; i < nrails; i++)
-			sum[i] += rails[i].last_mw;
+			if (rails[i].have_last) sum[i] += rails[i].last_mw;
 		n++;
 		t_next += interval_s;
 	}
@@ -294,6 +311,18 @@ static void usage(const char *p)
 		"  -s file     write the summary as JSON (also printed to stderr)\n", p);
 }
 
+static double positive_arg(const char *arg)
+{
+	char *end;
+	errno = 0;
+	double value = strtod(arg, &end);
+	if (errno || end == arg || *end || !isfinite(value) || value <= 0 || value > 1e9) {
+		fprintf(stderr, "jpower: invalid time value: %s\n", arg);
+		exit(2);
+	}
+	return value;
+}
+
 int main(int argc, char **argv)
 {
 	double interval_ms = 10, duration = 0, idle_secs = 0;
@@ -311,12 +340,12 @@ int main(int argc, char **argv)
 
 	while ((opt = getopt_long(argc, argv, "+i:d:o:s:h", lopts, NULL)) != -1) {
 		switch (opt) {
-		case 'i': interval_ms = atof(optarg); break;
-		case 'd': duration = atof(optarg); break;
+		case 'i': interval_ms = positive_arg(optarg); break;
+		case 'd': duration = positive_arg(optarg); break;
 		case 'o': csv_path = optarg; break;
 		case 's': json_path = optarg; break;
 		case 'l': list = 1; break;
-		case 'I': idle_secs = atof(optarg); break;
+		case 'I': idle_secs = positive_arg(optarg); break;
 		default: usage(argv[0]); return opt == 'h' ? 0 : 2;
 		}
 	}
@@ -340,17 +369,31 @@ int main(int argc, char **argv)
 	const double dt = interval_ms / 1000.0;
 	if (idle_secs > 0)
 		measure_idle(idle_secs, dt);
+	if (stop_flag)
+		return 1;
+	if (csv_path && json_path && !strcmp(csv_path, json_path)) {
+		fprintf(stderr, "jpower: CSV and JSON need distinct paths\n");
+		return 2;
+	}
 
 	FILE *csv = NULL;
 	if (csv_path) {
-		csv = fopen(csv_path, "w");
+		csv = fopen(csv_path, "we");
 		if (!csv) {
 			perror(csv_path);
 			return 1;
 		}
 		csv_header(csv);
+		if (!strcmp(csv_path, "/dev/stdout"))
+			fflush(csv);
 	}
 
+	FILE *js = json_path ? fopen(json_path, "we") : NULL;
+	if (json_path && !js) {
+		perror(json_path);
+		if (csv) fclose(csv);
+		return 1;
+	}
 	pid_t child = -1;
 	int status = 0;
 	if (optind < argc) {
@@ -368,12 +411,16 @@ int main(int argc, char **argv)
 
 	long nsamples = 0, late = 0;
 	double t0 = now_s(), t_next = t0, t_prev = t0, t_last = t0;
+	double first = 0;
 	for (;;) {
 		sleep_until(t_next);
 		double t = now_s();
+		if (!nsamples) first = t;
 		if (t - t_next > dt)
 			late++;
 		sample(csv, t, t - t_prev, 1);
+		if (csv && !strcmp(csv_path, "/dev/stdout"))
+			fflush(csv);
 		t_prev = t_last = t;
 		nsamples++;
 		if (stop_flag)
@@ -387,17 +434,21 @@ int main(int argc, char **argv)
 		}
 		t_next += dt;
 		if (t_next < t) /* fell behind: resync instead of bursting */
-			t_next = t;
+			t_next = t + dt;
 	}
 	if (child > 0 && stop_flag) {
 		kill(child, SIGTERM);
 		waitpid(child, &status, 0);
 	}
-	if (csv)
-		fclose(csv);
+	int failed = 0;
+	if (csv) {
+		failed = ferror(csv);
+		if (fclose(csv)) failed = 1;
+		if (failed) fprintf(stderr, "jpower: CSV write failed\n");
+	}
 
-	double elapsed = t_last - t0;
-	FILE *js = json_path ? fopen(json_path, "w") : NULL;
+	double elapsed = t_last - first;
+	if (elapsed <= 0) failed = 1;
 	FILE *outs[2] = {stderr, js};
 	for (int k = 0; k < 2; k++) {
 		FILE *o = outs[k];
@@ -411,6 +462,13 @@ int main(int argc, char **argv)
 		fprintf(o, "  \"rails\": {\n");
 		for (int i = 0; i < nrails; i++) {
 			struct rail *r = &rails[i];
+			if (r->invalid || elapsed <= 0) {
+				failed = 1;
+				fprintf(o, "    \"%s\": {\"energy_j\": null, \"avg_mw\": null, "
+					"\"invalid_samples\": %ld}%s\n",
+					r->name, r->invalid, i + 1 < nrails ? "," : "");
+				continue;
+			}
 			double above = r->energy_j - r->idle_mw / 1000.0 * elapsed;
 			fprintf(o, "    \"%s\": {\"energy_j\": %.4f, \"avg_mw\": %.1f",
 				r->name, r->energy_j, elapsed > 0 ? r->energy_j * 1000.0 / elapsed : 0);
@@ -421,12 +479,14 @@ int main(int argc, char **argv)
 		}
 		fprintf(o, "  }\n}\n");
 	}
-	if (js)
-		fclose(js);
+	if (js) {
+		if (ferror(js)) failed = 1;
+		if (fclose(js)) failed = 1;
+	}
 	/* No sum across rails: on the Orin Nano dev kit VDD_IN already includes
 	 * the other rails, so a sum would double count. */
 
-	if (child > 0)
+	if (child > 0 && (!WIFEXITED(status) || WEXITSTATUS(status)))
 		return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
-	return 0;
+	return failed || stop_flag ? 1 : 0;
 }
