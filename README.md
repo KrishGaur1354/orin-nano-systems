@@ -4,6 +4,11 @@ Start with the power scope. It replays a real 10.6-second TensorRT workload or
 streams the Jetson's INA3221 rails and clocks into a terminal. The live view
 needs no root privileges when the board exposes readable hwmon sensors.
 
+![Power scope replay 3.2 seconds into a TensorRT run. Board input power rises from 7.19 to 11.75 W and the GPU reaches 100 percent load.](docs/terminal/power.png)
+
+*The first 65 samples of a recorded TensorRT run. Each column represents
+50 ms. The highlighted VDD_IN rail measures the whole board.*
+
 ```sh
 make demo   # replay on a laptop, Python 3 standard library only
 make live   # compile jpower and sample the Jetson at 50 ms
@@ -15,15 +20,16 @@ On Windows run `python p1-jetson-energy-dvfs/tools/scope.py` for replay.
 Press **N** to switch rails, **Space** to freeze the display and **Q** to quit.
 Live acquisition continues during a freeze. For a one-shot summary add `--once`.
 
-```text
-ORIN   /   POWER SCOPE                                         REPLAY
-  10.60 s      213 samples   max dt   50.0 ms   gaps 0
+<details>
+<summary>View live telemetry on the Jetson Orin Nano (make live)</summary>
 
-  RAIL                 NOW W     AVERAGE W    PEAK W     ENERGY J
-> VDD_IN                9.960       11.450    11.745      121.374
-  VDD_CPU_GPU_CV        4.153        5.547     5.844       58.794
-  VDD_SOC               2.500        2.495     2.500       26.442
-```
+![Live power scope with three INA3221 rails, two CPU clock policies, GPU frequency and load, and zero timing gaps across 79 samples.](docs/terminal/live.png)
+
+The live capture shows 6.07 W of board input power at 0% GPU load.
+The vertical scale follows the visible samples, so check the wattage range
+when comparing traces.
+
+</details>
 
 The [trace](p1-jetson-energy-dvfs/test/wafer.csv) comes from the first
 [wafer classifier trial on December 17](https://github.com/KrishGaur1354/fab-analysis/tree/main/results/jetson/2026-12-17).
