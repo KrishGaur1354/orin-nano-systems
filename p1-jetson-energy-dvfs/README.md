@@ -121,8 +121,9 @@ sudo rmmod inferboost                               # the kernel refuses while a
    ```
    Arguments: engine, timed seconds per run, repeats, comma-separated frame rates. Results go to
    `bench/results/paced-<stamp>/` (git-ignored); `summary.txt` is printed at the end. The script
-   refuses to run while `claude` or `node` is running, restores the original governors on exit, and
-   aborts if the CPU or GPU minimum limits change during the sweep (as `jetson_clocks` would do).
+   refuses to run while any process listed in `BUSY_PROCS` (default `node`) is running, restores
+   the original governors on exit, and aborts if the CPU or GPU minimum limits change during the
+   sweep (as `jetson_clocks` would do).
 
 Every number needs the protocol context: headless or not, power mode, `jetson_clocks` state, fan
 mode, room temperature, warm-up, window length, repeats, versions. `board.txt` records most of it.

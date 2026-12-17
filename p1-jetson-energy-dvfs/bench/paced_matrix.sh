@@ -19,7 +19,8 @@
 # The two inferboost rows need the module: sudo insmod ../kmod/inferboost.ko
 #
 # Needs root. Saves the original governors and restores them on exit. Never runs
-# jetson_clocks and never changes nvpmodel. Refuses to start while claude/node run.
+# jetson_clocks and never changes nvpmodel. Refuses to start while any process named in
+# BUSY_PROCS runs (space-separated, default "node"), so background load can't skew power.
 # Each CSV also logs CPU policy clocks, GPU clock and busy (gpu_load_permille) and, as
 # root, EMC rate (emc_hz) every 10 ms; GPU devfreq trans_stat is saved before/after each run.
 # Optional protocol notes for the record: FAN_MODE=... ROOM_C=... in the environment.
@@ -40,9 +41,11 @@ OUT=$HERE/results/paced-$(date +%Y%m%d-%H%M%S)
 GOVS=${GOVS:-"schedutil performance inferboost inferboost_floor"}
 
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
-if pgrep -x claude >/dev/null || pgrep -x node >/dev/null; then
-  echo "claude/node is running: close it before measuring (power protocol)"; exit 1
-fi
+for proc in ${BUSY_PROCS:-node}; do
+  if pgrep -x "$proc" >/dev/null; then
+    echo "$proc is running: close it before measuring (power protocol)"; exit 1
+  fi
+done
 if systemctl is-active --quiet display-manager 2>/dev/null || systemctl is-active --quiet graphical.target 2>/dev/null; then
   echo "WARNING: desktop is running (not headless). Protocol wants: sudo systemctl isolate multi-user.target"
 fi

@@ -89,7 +89,7 @@ are the proposed Zephyr change. Keep the demo, benchmark output and
 The change is prepared for human review. It has not been submitted or merged.
 
 The [draft PR description](upstream/pr-body.md) summarizes behavior and validation.
-Before submitting, review and test the change, check licensing, disclose
-assistance in the upstream commit and add your own DCO sign-off under the
-[Zephyr contribution guidelines](https://docs.zephyrproject.org/latest/contribute/guidelines.html#ai-coding-assistants).
+Before submitting, review and test the change, check licensing and follow the
+[Zephyr contribution guidelines](https://docs.zephyrproject.org/latest/contribute/guidelines.html),
+including the commit format and your own DCO sign-off.
 The project code and upstream material use [Apache-2.0](../LICENSES/Apache-2.0.txt).
