@@ -44,6 +44,7 @@ sampler's **121.3736 J**. VDD_IN includes the other rails. The display keeps
 | [`p1-jetson-energy-dvfs`](p1-jetson-energy-dvfs/) | Energy per inference under CPU frequency policies, with a custom cpufreq governor as a kernel module and a power-measurement harness | Working on a real board; **preliminary** results ([`docs/RESULTS.md`](p1-jetson-energy-dvfs/docs/RESULTS.md)) |
 | [`p2-verified-boot`](p2-verified-boot/) | Signed firmware verifier, anti-rollback policy and fuzz harness | 10 image checks and 6 invalid counter checks on aarch64. MCUboot configuration only |
 | [`p3-zephyr-spe-kws`](p3-zephyr-spe-kws/) | Streaming audio for the SPE (Cortex-R5) | Tested C windowing on aarch64 and cross-compiled for R5. Zephyr port and on-SPE inference remain open |
+| [`p4-zephyr-ina3221`](p4-zephyr-ina3221/) | Zephyr driver fault injection with a Nano voltage snapshot and an emulated I²C bus | Reproduced a masked read error, reduced failed polls from 10 to 1, and passed both Twister tests. Local patch prepared for upstream review |
 
 ## Reproduce the checks
 
@@ -63,5 +64,5 @@ The high-rate estimates and invalid clock-pinned sweep are documented separately
 
 ## Licence
 
-MIT, except the Linux kernel module in `p1-jetson-energy-dvfs/kmod/`, which is GPL-2.0 as the
-kernel requires. See `LICENSE`.
+MIT except for the GPL-2.0 Linux kernel module in `p1-jetson-energy-dvfs/kmod/`
+and the [Apache-2.0](LICENSES/Apache-2.0.txt) Zephyr project in `p4-zephyr-ina3221/`.

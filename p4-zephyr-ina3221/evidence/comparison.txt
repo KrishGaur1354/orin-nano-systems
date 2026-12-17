@@ -1,0 +1,14 @@
+ZEPHYR   /   INA3221    |    native_sim/native/64    |    I2C emulator
+Input   4960 mV   (Linux hwmon VDD_IN snapshot)
+
+                       STOCK                     PATCHED
+  SCENARIO             RESULT   POLLS     ms     RESULT   POLLS     ms
+  Ready                OK           1     20     OK           1     20
+  Busy then ready      OK           2     40     OK           2     40
+> Persistent I/O error -EFAULT     10    200     -EIO         1     20
+> One I/O error        OK           2     40     -EIO         1     20
+  Stuck busy           -EFAULT     10    200     -EFAULT     10    200
+  Recovery             OK           1     20     OK           1     20
+
+PASS   6 scenarios per build, including successful recovery
+Times use the simulated Zephyr clock. No physical bus faults injected.

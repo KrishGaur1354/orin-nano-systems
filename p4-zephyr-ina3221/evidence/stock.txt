@@ -1,0 +1,27 @@
+[00:00:00.000,000] <inf> emul: Registering 1 emulator(s) for i2c@100
+[00:00:00.000,000] <inf> i2c_emul_ctlr: Register emulator 'ina3221@40' at I2C addr 40
+*** Booting Zephyr OS build d136fb1bb1c5 ***
+Running TESTSUITE ina3221
+===================================================================
+START - test_busy_then_ready
+ PASS - test_busy_then_ready in 0.040 seconds
+===================================================================
+START - test_conversion_ready_read_error
+[00:00:00.240,000] <err> INA3221: Measurement timed out.
+
+    Assertion failed at WEST_TOPDIR/p4-zephyr-ina3221/upstream/tests/drivers/sensor/ina3221/src/main.c:98: ina3221_test_conversion_ready_read_error: (ret not equal to -EIO)
+returned -14 after 10 polls
+ FAIL - test_conversion_ready_read_error in 0.200 seconds
+===================================================================
+TESTSUITE ina3221 failed.
+
+------ TESTSUITE SUMMARY START ------
+
+SUITE FAIL -  50.00% [ina3221]: pass = 1, fail = 1, skip = 0, total = 2 duration = 0.240 seconds
+ - PASS - [ina3221.test_busy_then_ready] duration = 0.040 seconds
+ - FAIL - [ina3221.test_conversion_ready_read_error] duration = 0.200 seconds
+
+------ TESTSUITE SUMMARY END ------
+
+===================================================================
+PROJECT EXECUTION FAILED

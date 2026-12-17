@@ -1,0 +1,23 @@
+[00:00:00.000,000] <inf> emul: Registering 1 emulator(s) for i2c@100
+[00:00:00.000,000] <inf> i2c_emul_ctlr: Register emulator 'ina3221@40' at I2C addr 40
+*** Booting Zephyr OS build d136fb1bb1c5 ***
+Running TESTSUITE ina3221
+===================================================================
+START - test_busy_then_ready
+ PASS - test_busy_then_ready in 0.040 seconds
+===================================================================
+START - test_conversion_ready_read_error
+ PASS - test_conversion_ready_read_error in 0.020 seconds
+===================================================================
+TESTSUITE ina3221 succeeded
+
+------ TESTSUITE SUMMARY START ------
+
+SUITE PASS - 100.00% [ina3221]: pass = 2, fail = 0, skip = 0, total = 2 duration = 0.060 seconds
+ - PASS - [ina3221.test_busy_then_ready] duration = 0.040 seconds
+ - PASS - [ina3221.test_conversion_ready_read_error] duration = 0.020 seconds
+
+------ TESTSUITE SUMMARY END ------
+
+===================================================================
+PROJECT EXECUTION SUCCESSFUL
