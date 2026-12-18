@@ -86,10 +86,7 @@ suite in-tree on the patched checkout, use a fresh test destination.
 The [driver diff](upstream/ina3221.patch) and [two ztests](upstream/tests/drivers/sensor/ina3221/)
 are the proposed Zephyr change. Keep the demo, benchmark output and
 [ARM64 host investigation](upstream/arm64-report.md) out of the driver PR.
-The change is prepared for human review. It has not been submitted or merged.
+Submitted as [zephyrproject-rtos/zephyr#129925](https://github.com/zephyrproject-rtos/zephyr/pull/129925) on Dec 17, 2026; revised after review on Dec 18. Not yet merged.
 
 The [draft PR description](upstream/pr-body.md) summarizes behavior and validation.
-Before submitting, review and test the change, check licensing and follow the
-[Zephyr contribution guidelines](https://docs.zephyrproject.org/latest/contribute/guidelines.html),
-including the commit format and your own DCO sign-off.
 The project code and upstream material use [Apache-2.0](../LICENSES/Apache-2.0.txt).

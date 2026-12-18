@@ -1,5 +1,5 @@
 diff --git a/drivers/sensor/ti/ina3221/ina3221.c b/drivers/sensor/ti/ina3221/ina3221.c
-index 5e586c13b..c12b80dc6 100644
+index 5e586c13b..ebcd2092d 100644
 --- a/drivers/sensor/ti/ina3221/ina3221.c
 +++ b/drivers/sensor/ti/ina3221/ina3221.c
 @@ -28,9 +28,13 @@ static int reg_read(const struct device *dev, uint8_t reg_addr, uint16_t *reg_da
@@ -17,7 +17,7 @@ index 5e586c13b..c12b80dc6 100644
  }
  
  static int reg_write(const struct device *dev, uint8_t addr, uint16_t reg_data)
-@@ -137,22 +141,9 @@ static int start_measurement(const struct device *dev, bool bus, bool shunt)
+@@ -137,25 +141,13 @@ static int start_measurement(const struct device *dev, bool bus, bool shunt)
  	return 0;
  }
  
@@ -40,33 +40,42 @@ index 5e586c13b..c12b80dc6 100644
  	k_timeout_t measurement_time = K_NO_WAIT;
  	uint8_t enabled_channels = 0;
  	int32_t channel_conv_time_us = 0;
-@@ -194,19 +185,21 @@ static int ina3221_trigger_measurement(const struct device *dev, enum sensor_cha
++	size_t i;
+ 	int ret;
+ 
+ 	/* Trigger measurement and wait for completion */
+@@ -182,7 +174,7 @@ static int ina3221_trigger_measurement(const struct device *dev, enum sensor_cha
+ 		return -ENOTSUP;
+ 	}
+ 
+-	for (size_t i = 0; i < 3; ++i) {
++	for (i = 0; i < 3; ++i) {
+ 		if (cfg->enable_channel[i]) {
+ 			enabled_channels++;
+ 		}
+@@ -193,15 +185,21 @@ static int ina3221_trigger_measurement(const struct device *dev, enum sensor_cha
+ 	measurement_time =
  		K_USEC(enabled_channels * avg_mode_samples[cfg->avg_mode] * channel_conv_time_us);
  
- 	for (size_t i = 0; i < MAX_RETRIES; ++i) {
+-	for (size_t i = 0; i < MAX_RETRIES; ++i) {
++	for (i = 0; i < MAX_RETRIES; ++i) {
 +		uint16_t status;
 +
  		k_sleep(measurement_time);
 -		if (measurement_ready(dev)) {
 -			measurement_successful = true;
--			break;
 +		ret = reg_read(dev, INA3221_MASK_ENABLE, &status);
 +		if (ret != 0) {
 +			return ret;
- 		}
--	}
- 
--	if (!measurement_successful) {
--		LOG_ERR("Measurement timed out.");
--		return -EFAULT;
-+		if ((status & INA3221_MASK_ENABLE_CONVERSION_READY) != 0U) {
-+			return 0;
 +		}
++
++		if ((status & INA3221_MASK_ENABLE_CONVERSION_READY) != 0U) {
+ 			break;
+ 		}
  	}
  
--	return 0;
-+	LOG_ERR("Measurement timed out.");
-+	return -EFAULT;
- }
- 
- static int ina3221_sample_fetch(const struct device *dev, enum sensor_channel chan)
+-	if (!measurement_successful) {
++	if (i == MAX_RETRIES) {
+ 		LOG_ERR("Measurement timed out.");
+ 		return -EFAULT;
+ 	}
