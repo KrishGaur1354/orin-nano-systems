@@ -36,8 +36,10 @@ invalid samples and marker windows that extend outside the recording.
 
 ## What the data says so far (preliminary)
 
-Paced ResNet-50 INT8+FP16 TensorRT engine at 30 to 120 fps, 60 s windows, 3 repeats, shuffled
-order, VDD_IN. Not run headless. Percentages are energy per frame relative to `schedutil`.
+The [image classifier](bench/workload.json) ran at 30 to 120 fps with an INT8+FP16 TensorRT
+engine. We measured VDD_IN over three 60 s windows per setup with the desktop running.
+All three repeats shared the first eight positions in the run order. Percentages are energy
+per frame relative to `schedutil`.
 
 | fps | min frequency (floor) | schedutil | inferboost, boost per frame | performance |
 |---|---|---|---|---|
@@ -65,11 +67,12 @@ order, VDD_IN. Not run headless. Percentages are energy per frame relative to `s
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/deadline-dark.png">
-  <img alt="Lines: time left before each frame's deadline versus frame rate. The minimum-frequency and schedutil setups cross zero (frames start to be late) between 120 and 150 fps; performance and boost-per-frame stay on time up to about 150 fps." src="docs/img/deadline-light.png">
+  <img alt="Frame period minus mean compute time. This excludes boost writes. At 150 fps per-frame boosting missed all 45,000 deadlines despite a positive compute margin." src="docs/img/deadline-light.png">
 </picture>
 
-The third figure uses measured per-frame times at 150 and 200 fps, which stay valid even when a setup
-falls behind its schedule; the energy figures stop at 120 fps for that reason. Regenerate all
+The third figure shows compute margin. The timer excludes both boost writes and scheduling
+delays. At 150 fps the boosted loop missed [all 45,000 deadlines](results-summary/paced-20261127-155654/summary.txt).
+The energy figures stop at 120 fps. Regenerate all
 figures from the committed summaries with `python3 bench/plot_results.py` (needs matplotlib).
 
 Known gaps: one workload; not run headless; the stock `powersave` governor does not exist on
@@ -105,9 +108,10 @@ sudo rmmod inferboost                               # the kernel refuses while a
 
 ### The paced benchmark
 
-1. Build an engine (energy only; no calibration, so its outputs are meaningless):
-   download ResNet-50 v1-12 from the [ONNX Model Zoo](https://github.com/onnx/models), then
-   `/usr/src/tensorrt/bin/trtexec --onnx=resnet50.onnx --int8 --fp16 --saveEngine=resnet50_int8.engine`.
+1. Download the exact [workload variant](bench/workload.json) from the
+   [ONNX Model Zoo](https://github.com/onnx/models) as `workload.onnx`. Build the engine with
+   `/usr/src/tensorrt/bin/trtexec --onnx=workload.onnx --int8 --fp16 --saveEngine=workload.engine`.
+   Use the uncalibrated engine for energy measurements only.
 2. A Python venv with NVIDIA's PyTorch wheel for your JetPack (CUDA build, not the CPU-only wheel).
    `paced.py` also imports JetPack's system `tensorrt` package.
 3. For protocol-grade numbers, run headless and with nothing else running:
@@ -116,7 +120,7 @@ sudo rmmod inferboost                               # the kernel refuses while a
    sudo insmod kmod/inferboost.ko
    sudo GOVS="userspace_min inferboost_floor schedutil performance inferboost" \
         FAN_MODE=default ROOM_C=24 \
-        ./bench/paced_matrix.sh resnet50_int8.engine 60 3 60,90,120,150
+        ./bench/paced_matrix.sh workload.engine 60 3 60,90,120,150
    sudo rmmod inferboost
    ```
    Arguments: engine, timed seconds per run, repeats, comma-separated frame rates. Results go to

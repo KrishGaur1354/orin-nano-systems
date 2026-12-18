@@ -1,0 +1,9 @@
+{
+  "source": "ONNX Model Zoo",
+  "architecture": "ResNet-50",
+  "variant": "v1-12",
+  "recorded_engine": "resnet50_int8.engine",
+  "recorded_bytes": 26516180,
+  "precision_flags": ["--int8", "--fp16"],
+  "calibrated": false
+}

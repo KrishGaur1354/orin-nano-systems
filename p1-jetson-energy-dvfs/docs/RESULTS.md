@@ -1,13 +1,14 @@
 # Results and caveats: paced CPU-governor energy tests on Jetson Orin Nano (preliminary)
 
 **Setup.** Orin Nano 8GB Super, JetPack 6.2 (L4T 36.4.3), kernel 5.15.148-tegra, MAXN_SUPER,
-TensorRT 10.3.0, torch 2.8.0. ResNet-50 v1-12 ONNX (ONNX Model Zoo) -> TensorRT engine built with
+TensorRT 10.3.0, torch 2.8.0. The [image classification workload](../bench/workload.json) used a TensorRT engine built with
 `--int8 --fp16`, no calibration (energy only, outputs meaningless). Paced camera-style loop: per
 frame CPU preprocessing + H2D + inference + D2H + argmax, then sleep to the next deadline. 5 s
 paced warm-up, 60 s timed window, INA3221 VDD_IN at 10 ms, `jetson_clocks` not run, fan
 nvfancontrol (PWM 103), room 24 C, board temp 48-50 C throughout.
 Run 1 (30 fps only): 5 repeats, fixed governor order. Run 2 (30/60/90/120 fps): 3 repeats,
-order shuffled per repeat (seed 18076), temperatures logged.
+temperatures logged. The [first eight positions](../results-summary/paced-20261127-134121/order.txt)
+were identical in all three repeats despite the shuffle step (seed 18076).
 Governors: schedutil, performance, inferboost with boost raised only for the compute part of each
 frame, and `inferboost_floor` (inferboost governor, boost never set).
 
@@ -37,7 +38,7 @@ absolute power in the window is the metric. The predicted crossover (floor missi
 cause not established. GPU stayed at 306 MHz (its minimum) in every setup, so it is not the GPU clock.
 Cause of the boost overhead (toggle cost, voltage) is untested.
 
-**Run 3: 150 and 200 fps, headless (display manager stopped), 5 repeats, shuffled (seed 9751),
+**Run 3: 150 and 200 fps, headless (display manager stopped), 5 repeats, identical [run order](../results-summary/paced-20261127-155654/order.txt) (seed 9751),
 EMC/GPU logged. ESTIMATED: the table below is re-derived from process overrun, not measured; it is
 NOT yet superseded: run 4 (below) was invalid, so this estimate stays the best data until a clean rerun.** Past ~130 fps the minimum-frequency setups can no longer keep up, so deadline
 and energy must be read together. Real rates below are estimated from how long each process ran
@@ -90,9 +91,9 @@ something else), and the ftrace question is not answered. The ftrace run also hi
 2. **Runs 1 and 2 were not headless** (desktop running); run 3 was. Absolute power in runs 1-2
    includes desktop background load; governor comparisons are within the same condition.
 3. Run 1 used a fixed governor order (schedutil, performance, inferboost, floor) and recorded no
-   temperatures (script bug, fixed). Run 2 is shuffled and logged.
+   temperatures (script bug, fixed). Run order could have influenced all three sweeps.
 4. 3 repeats in run 2 (protocol says 5); 97 late jpower samples over 48 runs (~0.03%).
-5. One workload (ResNet-50, 1.2 ms GPU time per frame, ~6.5 ms CPU preprocessing), one board.
+5. One workload (1.2 ms GPU time per frame, ~6.5 ms CPU preprocessing), one board.
 6. Earlier flat-out TensorRT loop (1 s windows) tied across governors, as expected for a GPU-bound run.
 
 **Next.** Find out what pinned the clocks, then re-run 60/90/120/150 fps headless (saturation flagged, real
